@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self' blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types plikmost">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0f1115">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PlikMost">
+<title>PlikMost – pliki między urządzeniami</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+<script src="qrcode.js" defer></script>
+<script src="jsQR.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <h1>PlikMost</h1>
+  <span id="status" class="pill">Brak połączenia</span>
+</header>
+
+<div id="msg" class="msg" role="alert" hidden></div>
+
+<main>
+  <!-- START -->
+  <section id="screen-start" class="screen">
+    <p class="lead">Przesyłaj pliki bezpośrednio między telefonem a tabletem w tej samej sieci Wi‑Fi. Pliki nie przechodzą przez żaden serwer.</p>
+    <button id="btn-host" class="btn primary big" type="button">Rozpocznij parowanie<small>na pierwszym urządzeniu</small></button>
+    <button id="btn-join" class="btn big" type="button">Dołącz – zeskanuj kod<small>na drugim urządzeniu</small></button>
+    <details class="card">
+      <summary>Opcje zaawansowane</summary>
+      <label class="check">
+        <input id="opt-stun" type="checkbox">
+        <span>Użyj publicznego serwera STUN (Google). Włącz tylko, jeśli urządzenia nie łączą się w jednej sieci. Serwer pozna Twój publiczny adres IP, ale nie zobaczy plików.</span>
+      </label>
+    </details>
+    <p class="hint">Każda sesja jest jednorazowa: nowe klucze szyfrowania, kody QR ważne 10 minut, zamknięcie karty kończy połączenie.</p>
+  </section>
+
+  <!-- HOST: OFERTA -->
+  <section id="screen-host" class="screen" hidden>
+    <h2>Krok 1 z 3: pokaż ten kod</h2>
+    <p>Na drugim urządzeniu wybierz „Dołącz – zeskanuj kod” i zeskanuj:</p>
+    <div class="qr-box"><canvas id="qr-offer" aria-label="Kod QR z ofertą połączenia"></canvas></div>
+    <p id="offer-wait" class="hint">Przygotowywanie kodu…</p>
+    <details class="card">
+      <summary>Nie da się zeskanować? Skopiuj tekst</summary>
+      <textarea id="offer-text" readonly rows="4" spellcheck="false"></textarea>
+      <button id="btn-copy-offer" class="btn" type="button">Kopiuj tekst</button>
+    </details>
+    <h2>Krok 2 z 3: zeskanuj odpowiedź</h2>
+    <p>Drugie urządzenie pokaże swój kod. Zeskanuj go:</p>
+    <button id="btn-scan-answer" class="btn primary big" type="button">Zeskanuj odpowiedź</button>
+    <div id="scan-answer-box" class="scan-box" hidden>
+      <video id="video-answer" playsinline muted></video>
+      <p class="hint" id="scan-answer-hint">Skieruj aparat na kod QR.</p>
+      <button id="btn-stop-answer" class="btn" type="button">Zatrzymaj aparat</button>
+    </div>
+    <details class="card">
+      <summary>Wklej odpowiedź jako tekst</summary>
+      <textarea id="answer-input" rows="4" spellcheck="false" placeholder="PM1|A|…"></textarea>
+      <button id="btn-paste-answer" class="btn" type="button">Zatwierdź odpowiedź</button>
+    </details>
+    <button class="btn ghost js-cancel" type="button">Anuluj</button>
+  </section>
+
+  <!-- DOŁĄCZ -->
+  <section id="screen-join" class="screen" hidden>
+    <h2>Zeskanuj kod z pierwszego urządzenia</h2>
+    <div id="scan-offer-box" class="scan-box">
+      <video id="video-offer" playsinline muted></video>
+      <p class="hint" id="scan-offer-hint">Uruchamianie aparatu…</p>
+      <button id="btn-restart-offer" class="btn" type="button" hidden>Uruchom aparat</button>
+    </div>
+    <details class="card">
+      <summary>Wklej kod jako tekst</summary>
+      <textarea id="offer-input" rows="4" spellcheck="false" placeholder="PM1|O|…"></textarea>
+      <button id="btn-paste-offer" class="btn" type="button">Zatwierdź kod</button>
+    </details>
+    <button class="btn ghost js-cancel" type="button">Anuluj</button>
+  </section>
+
+  <!-- DOŁĄCZ: ODPOWIEDŹ -->
+  <section id="screen-answer" class="screen" hidden>
+    <h2>Krok 2 z 3: pokaż ten kod pierwszemu urządzeniu</h2>
+    <div class="qr-box"><canvas id="qr-answer" aria-label="Kod QR z odpowiedzią"></canvas></div>
+    <p class="hint">Czekam na połączenie…</p>
+    <details class="card">
+      <summary>Nie da się zeskanować? Skopiuj tekst</summary>
+      <textarea id="answer-text" readonly rows="4" spellcheck="false"></textarea>
+      <button id="btn-copy-answer" class="btn" type="button">Kopiuj tekst</button>
+    </details>
+    <button class="btn ghost js-cancel" type="button">Anuluj</button>
+  </section>
+
+  <!-- WERYFIKACJA -->
+  <section id="screen-verify" class="screen" hidden>
+    <h2>Krok 3 z 3: porównaj kody</h2>
+    <p>Sprawdź, czy na <strong>obu</strong> urządzeniach widać dokładnie ten sam kod:</p>
+    <div id="sas" class="sas" aria-live="polite">… …</div>
+    <button id="btn-sas-ok" class="btn primary big" type="button" disabled>Kody są identyczne</button>
+    <button id="btn-sas-bad" class="btn danger big" type="button" disabled>Kody się różnią</button>
+    <p id="verify-status" class="hint">Ustalanie kodu…</p>
+  </section>
+
+  <!-- TRANSFER -->
+  <section id="screen-transfer" class="screen" hidden>
+    <div class="row">
+      <span class="ok-badge">Połączono i zweryfikowano</span>
+      <button id="btn-disconnect" class="btn small danger" type="button">Rozłącz</button>
+    </div>
+    <label id="dropzone" class="dropzone" for="file-input">
+      <span class="dz-main">Wybierz pliki do wysłania</span>
+      <span class="dz-sub">albo przeciągnij je tutaj</span>
+    </label>
+    <input id="file-input" class="vh" type="file" multiple>
+    <h2>Przychodzące</h2>
+    <button id="btn-accept-all" class="btn small" type="button" hidden>Akceptuj wszystkie oczekujące</button>
+    <ul id="list-in" class="list"><li class="empty">Brak plików.</li></ul>
+    <h2>Wysyłane</h2>
+    <ul id="list-out" class="list"><li class="empty">Brak plików.</li></ul>
+  </section>
+</main>
+
+<template id="tpl-item">
+  <li class="item">
+    <div class="item-head">
+      <span class="item-name"></span>
+      <span class="item-size"></span>
+    </div>
+    <progress max="1" value="0"></progress>
+    <div class="item-foot">
+      <span class="item-status"></span>
+      <span class="item-actions"></span>
+    </div>
+  </li>
+</template>
+</body>
+</html>
